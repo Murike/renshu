@@ -34,6 +34,6 @@ another.
 
 ## Index
 
-| Feature                                    | Status      |
-| ------------------------------------------ | ----------- |
-| [`v1-foundation`](./v1-foundation/spec.md) | In progress |
+| Feature                                    | Status               |
+| ------------------------------------------ | -------------------- |
+| [`v1-foundation`](./v1-foundation/spec.md) | Shipped — 2026-08-11 |

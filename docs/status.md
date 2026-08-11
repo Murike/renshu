@@ -4,9 +4,18 @@
 Updated at the end of every session — see [the tracking map](../.claude/docs/tracking.md).
 
 - **Last updated:** 2026-08-11
-- **Current work:** [`specs/v1-foundation`](../specs/v1-foundation/spec.md)
+- **Current work:** none — [`specs/v1-foundation`](../specs/v1-foundation/spec.md) is **shipped and
+  verified**. Pick the next thing from [What v1 does not do](#what-v1-does-not-do).
 
 ## Where it stands
+
+**v1 is done.** `npm run dev` boots the API on :3000 and the SPA on :5173, and all four screens work:
+register content with per-symbol furigana, practise it in three modes with self-grading, browse and
+edit what is stored, and read the telemetry.
+
+Every acceptance criterion was walked against a running server, not only through the test suite — the
+evidence for each is in the spec's [Verification table](../specs/v1-foundation/spec.md#verification).
+All seven build steps are complete:
 
 | Step                                                         | State   |
 | ------------------------------------------------------------ | ------- |
@@ -16,14 +25,7 @@ Updated at the end of every session — see [the tracking map](../.claude/docs/t
 | 4 — Server API                                               | ✅ Done |
 | 5 — Register UI                                              | ✅ Done |
 | 6 — Exercise UI and stats                                    | ✅ Done |
-| 7 — Reconcile and end-to-end verification                    | ⏭ Next  |
-
-**v1 is functionally complete.** `npm run dev` boots the API on :3000 and the SPA on :5173, and all
-four screens work: register content with per-symbol furigana, practise it in three modes with
-self-grading, browse and edit what you have stored, and read the telemetry.
-
-What remains is step 7 — the reconciliation pass: an end-to-end run of the acceptance criteria, the
-portability proof, and a clean-clone check of the README quickstart.
+| 7 — Reconcile and end-to-end verification                    | ✅ Done |
 
 ### The API
 
@@ -37,19 +39,58 @@ portability proof, and a clean-clone check of the README quickstart.
 | `GET /api/stats`             | Rollups overall and per mode                                  |
 | `GET /api/kana`              | The reference chart (126 rows, 102 in the deck)               |
 
-Verified at the end of step 6: `npm run typecheck` (3 workspaces), `npm run test` (262 tests),
-`npx oxlint .` (clean), `npx oxfmt --check .` (clean), `npm run build`, plus the full loop driven
-against the live stack — two entries registered through Vite's proxy, a three-card session graded
-success/partial/fail, and the stats reflecting exactly those three reviews.
+Gates, all green: `npm run typecheck` (3 workspaces), `npm run test` (262), `npx oxlint .`,
+`npx oxfmt --check .`, `npm run build`. Verified from a fresh `git clone` too, so the README
+quickstart is the real path.
 
-## Next up — step 7 (reconcile)
+## What v1 does not do
 
-- Walk the [acceptance criteria](../specs/v1-foundation/spec.md#acceptance-criteria) one by one and
-  record the result of each.
-- Portability proof beyond the round-trip test: `db:export`, then load it somewhere else and compare.
-- Verify the README quickstart from a clean clone (`npm install` → `db:reset` → `dev`), since that is
-  the path a future reader actually takes.
-- Mark the spec `Shipped`, and note honestly what v1 does not do.
+Nothing here is broken or half-built — these were scoped out on purpose, and each has a note saying
+why. Any of them is a reasonable next feature.
+
+| Gap | Where the reasoning is |
+|---|---|
+| **OAuth / more than one user** | The seam exists: `getCurrentUser()` is the only thing that knows who the user is, and every table already carries `user_id`. [ARCHITECTURE](../ARCHITECTURE.md#server) |
+| **SRS scheduling** | Weighted random instead, deliberately. `reviews` and `card_stats` already hold everything a scheduler needs, so this is a new selection strategy, not a migration. [ADR 0003](./decisions/0003-weighted-random-selection.md) |
+| **Re-segmenting an existing entry** | The library edits the text fields; changing furigana or the focus means delete and register again. The API already accepts `segments`/`focus` on PATCH, so this is a UI gap only. [spec](../specs/v1-foundation/spec.md#out-of-scope) |
+| **Handwriting capture** | The writing mode is paper-and-reveal by design. The review record can take an attachment later without a schema change. [ADR 0004](./decisions/0004-self-grading-not-validation.md) |
+| **Answer checking of any kind** | Not a gap — a product invariant. Read [ADR 0004](./decisions/0004-self-grading-not-validation.md) before "fixing" it. |
+| Audio/TTS · deck import/export · multiple focus points per entry · mobile layout | [ARCHITECTURE](../ARCHITECTURE.md#deferred-deliberately) |
+
+Two smaller things worth doing when there is real usage:
+
+- **Tune the weighting constants.** They are a first guess, all named in one file, and the tests assert
+  ordering rather than values so tuning will not break them. Measured behaviour today: a card failed
+  throughout is drawn ~3.1× as often as one recalled.
+- **Session size is fixed per run** (a field on the setup screen, default 12). If that feels wrong in
+  practice, make it a stored preference.
+
+Known and accepted: `npm audit` reports 4 moderate advisories from the esbuild bundled inside
+`drizzle-kit`, a local-only CLI whose dev server is never started. The only "fix" is a 13-minor
+downgrade. Revisit when `drizzle-kit` updates its own dependency.
+
+## Changed 2026-08-11 — step 7 (reconcile)
+
+No product code changed. Every acceptance criterion was walked against a running server on a
+throwaway database, and the evidence recorded in the spec's
+[Verification table](../specs/v1-foundation/spec.md#verification). The three checks that were more
+than a restatement of the test suite:
+
+- **`card_stats` recomputed by an independent script**, reading the exported `reviews.jsonl` rather
+  than calling the app's own `recomputeTally`. Every column matched, and no aggregate row existed
+  without reviews behind it. A test asserting `stored === recompute()` cannot catch a bug shared by
+  both; this can.
+- **The export loaded into a database built from its own `schema.sql`** — applied to an empty SQLite
+  file, then all five JSONL files inserted: 1 / 206 / 210 / 3 / 1 rows, matching the manifest, with a
+  sample row's segments intact. That is the portability contract demonstrated end to end rather than
+  asserted.
+- **The weighting measured, not assumed.** Two entries, one graded `fail` throughout and the other
+  `success`, then 400 single-card draws: 303 vs 97 — **3.12:1** against the 3:1 `cardWeight`
+  predicts — and the recalled card was never locked out, which is the point of having no due dates.
+
+Also verified from a fresh `git clone`: `npm install` → `db:reset` → `dev`, all four routes answering,
+and both gates green in the clone. The spec is marked Shipped and `docs/status.md` now leads with what
+v1 deliberately does not do, so the next person starts from a decision rather than a guess.
 
 ## Changed 2026-08-11 — step 6
 

@@ -1,7 +1,8 @@
 # v1 Foundation — register and exercise
 
-- **Status:** In progress
+- **Status:** Shipped
 - **Date:** 2026-08-09
+- **Verified:** 2026-08-11 — see [Verification](#verification)
 
 ## Problem
 
@@ -64,17 +65,40 @@ was last seen. Every review is kept as an event, so any aggregate can be recompu
 
 ## Acceptance criteria
 
-- [ ] A pasted sentence can be given per-symbol furigana, including a reading spanning two symbols
-- [ ] The focus range survives a merge that happens before it in the text
-- [ ] Reading and romaji are derived identically in the browser preview and in the stored row
-- [ ] An entry with a kanji left unread saves, with a warning
-- [ ] The kana deck seeds both scripts and does not duplicate on a second seed
-- [ ] All three modes run, reveal, and record a grade
-- [ ] `writing` reveals furigana _and_ romaji; `focus_meaning` does **not** show furigana on the focus
-- [ ] Grading writes a review event and moves `card_stats` in the same transaction
-- [ ] `card_stats` recomputed from `reviews` matches the stored aggregate
-- [ ] A card graded `fail` is more likely to reappear than one graded `success`
-- [ ] `npm run db:export` produces JSONL that loads into another database with row counts intact
+- [x] A pasted sentence can be given per-symbol furigana, including a reading spanning two symbols
+- [x] The focus range survives a merge that happens before it in the text
+- [x] Reading and romaji are derived identically in the browser preview and in the stored row
+- [x] An entry with a kanji left unread saves, with a warning
+- [x] The kana deck seeds both scripts and does not duplicate on a second seed
+- [x] All three modes run, reveal, and record a grade
+- [x] `writing` reveals furigana _and_ romaji; `focus_meaning` does **not** show furigana on the focus
+- [x] Grading writes a review event and moves `card_stats` in the same transaction
+- [x] `card_stats` recomputed from `reviews` matches the stored aggregate
+- [x] A card graded `fail` is more likely to reappear than one graded `success`
+- [x] `npm run db:export` produces JSONL that loads into another database with row counts intact
+
+## Verification
+
+Checked on 2026-08-11 against a running server on a throwaway database, not only through the test
+suite. Where a criterion is also pinned by a test, both are listed — the test is what keeps it true.
+
+| Criterion | How it was shown |
+|---|---|
+| Per-symbol furigana with a span | Posted 今日は暑いです; the stored row kept `{今日, きょう}` as one segment alongside per-character `{暑, あつ}` |
+| Focus survives a merge | Focus `[3,5)`→`[2,4)` across a merge and back to `[3,5)` across the split, still resolving to 暑い, text unchanged |
+| Preview matches the row | `deriveContent` run standalone produced byte-identical `reading`, `romaji`, `focusText`, `sourceText` to the stored row; the browser imports that same module (confirmed in Vite's compiled output) |
+| Unread kanji warns, never blocks | 新しい with no reading on 新 saved 201 with `unread_characters: ["新"]` |
+| Kana deck seeds and is idempotent | 102 hiragana + 102 katakana, 204 distinct; a second `db:seed` added 0 and reported 204 already present |
+| Three modes run and record | All three cards present for one entry; three grades recorded, tally reached `seen 3, fail 2, last partial` |
+| Prompts leak nothing | `focus_meaning` prompt had no reading inside the focus but kept きょう outside it and no "hot"; `writing` prompt was translation-only, its reveal carried furigana, reading and romaji; `romaji_to_kana` prompt contained no kana |
+| Ledger and aggregate move together | Aggregate timestamp equalled the review's own `reviewedAt`; a review for an unknown card 404s without writing. Rollback-on-failure is pinned by `db.test.ts` |
+| `card_stats` recomputable | Recomputed from the exported `reviews.jsonl` **in a separate script**, not by the app's own function; every column matched, and no aggregate row existed without reviews behind it |
+| Failures reappear more often | Two entries, one graded `fail` throughout and one `success`; 400 single-card draws gave 303 vs 97 — **3.12:1** against the 3:1 the weighting predicts — and the recalled card was never locked out |
+| Export is portable | `export/schema.sql` applied to an empty SQLite file, then all five JSONL files loaded: 1 / 206 / 210 / 3 / 1 rows, matching the manifest exactly, with a sample row's segments intact |
+
+The README quickstart was run from a fresh `git clone`: `npm install` → `npm run db:reset` (204 entries,
+204 cards) → `npm run dev`, then `/api/health` plus all four SPA routes answering 200, and
+`npm run typecheck` and `npm run test` (262) green in the clone.
 
 ## Out of scope
 

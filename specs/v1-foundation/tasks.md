@@ -74,7 +74,13 @@ recorded in Deferred in the spec.
 
 ## 7 — Reconcile
 
-- [ ] End-to-end: register 今日は暑いです, drill all three modes, verify the telemetry
-- [ ] Portability proof: export, reload elsewhere, compare row counts
-- [ ] `README` quickstart verified from a clean clone
-- [ ] Spec marked Shipped, `docs/status.md` updated
+- [x] Every acceptance criterion walked against a running server, results recorded in the spec's
+      [Verification](./spec.md#verification) table
+- [x] `card_stats` recomputed from the exported ledger by an independent script
+- [x] Portability proof: `schema.sql` applied to an empty database, all JSONL loaded, counts matched
+- [x] Weighted selection measured: 3.12:1 against the predicted 3:1
+- [x] `README` quickstart verified from a clean `git clone`
+- [x] Spec marked Shipped, `docs/status.md` updated
+
+v1 is done. What it deliberately does not do is in the spec's out-of-scope section and in
+[ARCHITECTURE.md](../../ARCHITECTURE.md#deferred-deliberately).
