@@ -23,11 +23,15 @@ One step per commit. Each step ends green (`npm run typecheck && npm run test`) 
 
 ## 3 — Database
 
-- [ ] Drizzle schema: `users`, `entries`, `cards`, `reviews`, `card_stats`
-- [ ] Generated migration, reviewed before applying
-- [ ] Seed: local user + full kana deck, idempotent
-- [ ] `db:export` → JSONL per table + dialect-neutral schema
-- [ ] Test: `card_stats` recomputable from `reviews`
+- [x] Drizzle schema: `users`, `entries`, `cards`, `reviews`, `card_stats`
+- [x] CHECK constraints for every literal union, built from the shared const arrays
+- [x] Generated migration, reviewed before applying
+- [x] `updated_at` triggers, applied idempotently by `db:migrate` (ADR 0007)
+- [x] Card reconciliation: retire rather than delete, revive with history intact
+- [x] `recordReview` — ledger + aggregate in one transaction
+- [x] Seed: local user + full kana deck, idempotent
+- [x] `db:export` → JSONL per table + schema and manifest derived from live metadata
+- [x] Test: `card_stats` recomputable from `reviews`, and the export round-trips
 
 ## 4 — Server API
 

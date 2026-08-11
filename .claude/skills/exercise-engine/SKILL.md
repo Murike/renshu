@@ -30,12 +30,21 @@ everything to judge themselves against.
 Cards are derived from the entry, never created by hand:
 
 - On entry write, compute the eligible mode set and insert the missing cards.
-- On entry update, recompute. Modes that became eligible get a card. Modes that became ineligible
-  get their card removed.
-- **`reviews` rows are never deleted.** History belongs to the ledger, not the card. If the card
-  comes back later, the past is still there.
+- On entry update, recompute. A mode that became eligible gets a card, or has its existing card
+  un-retired. A mode that became ineligible gets its card **retired** — `retired_at` is stamped and
+  the card stops being offered.
+- **Cards are retired, never deleted, and `reviews` rows are never deleted.** History belongs to the
+  ledger, not the card, so a retired card keeps every review it ever had and picks up where it left
+  off if it comes back.
 
-`cards` is unique on `(entry_id, mode)`. Rely on that constraint rather than checking first.
+Deleting a card row would orphan its reviews — either the history cascades away or the foreign key
+blocks the delete. Retirement is what makes "loses the card, keeps the history" actually possible.
+The one case where card rows do disappear is the user deleting the **entry**, which is meant to take
+the content and its history with it.
+
+`cards` is unique on `(entry_id, mode)`. Rely on that constraint rather than checking first — a
+retired card still occupies its slot, which is exactly why re-eligibility is an update, not an
+insert.
 
 ## Grading
 

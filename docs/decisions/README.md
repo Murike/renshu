@@ -37,3 +37,4 @@ the argument that turned out to be wrong is the most valuable thing in the file.
 | [0004](./0004-self-grading-not-validation.md)    | The platform never validates an answer                                  |
 | [0005](./0005-portability-contract.md)           | SQLite is an implementation detail — the portability contract           |
 | [0006](./0006-typescript-version.md)             | Track TypeScript 5.9 while 7.x is latest                                |
+| [0007](./0007-updated-at-by-trigger.md)          | `updated_at` is maintained by a trigger, applied idempotently            |

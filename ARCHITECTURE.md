@@ -72,7 +72,7 @@ If the derived reading still contains non-kana (a kanji nobody gave a reading to
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `users`      | v1 holds exactly one seeded local row. Exists now so OAuth is a swap, not a migration.                                                                                                  |
 | `entries`    | The registered content: source text, segments (JSON), derived reading + romaji, focus range, focus answer, both translations, tags. `kind` is `kana` (seeded) or `custom` (registered). |
-| `cards`      | One row per (entry, mode) the entry can support. Unique on that pair.                                                                                                                   |
+| `cards`      | One row per (entry, mode) the entry can support. Unique on that pair. Retired rather than deleted, so a mode falling out of eligibility does not orphan its reviews.                    |
 | `reviews`    | Append-only event log: card, grade, timestamp. Never updated, never deleted.                                                                                                            |
 | `card_stats` | Aggregate per card: seen count, per-grade counts, last seen, last grade. Upserted in the same transaction as the review.                                                                |
 
@@ -88,9 +88,12 @@ bug, a migration, or a bad merge.
 | `focus_meaning`  | The Japanese sentence | What the focus point means                  | `focus_translation` present |
 | `writing`        | The translation       | The full Japanese, written by hand on paper | `translation` present       |
 
-Cards are generated from these rules when an entry is written and reconciled when it is updated —
-an entry that gains a focus translation gains a `focus_meaning` card; one that loses it loses the
-card but **keeps its review history**, because history belongs to the ledger, not the card.
+Cards are generated from these rules when an entry is written and reconciled when it is updated — an
+entry that gains a focus translation gains a `focus_meaning` card; one that loses it has that card
+**retired** rather than deleted, so it keeps every review it ever had and resumes where it left off
+if the translation comes back. Deleting the row would orphan its reviews; history belongs to the
+ledger, not the card. Card rows only disappear when the user deletes the entry itself, which is
+meant to take the content and its history with it.
 
 Seeded kana entries only ever get `romaji_to_kana`.
 

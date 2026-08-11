@@ -20,6 +20,21 @@ npm run db:migrate       # 4. apply
 - **Never hand-edit an applied migration.** Write a new one.
 - Read the SQL before applying. Drizzle's diff is good, not clairvoyant — a rename can come out as
   drop + add, which is data loss you only notice afterwards.
+- **Nothing outside a migration file gets hand-added to it.** Behaviour Drizzle cannot express —
+  currently the `updated_at` triggers — is applied idempotently by `db:migrate` afterwards
+  (`triggers.ts`), because Drizzle implements some SQLite `ALTER`s by recreating the table, and a
+  recreation drops that table's triggers. See ADR 0007.
+
+## Constraints Drizzle will not write for you
+
+`text("kind", { enum: [...] })` is **types-only** — it emits no constraint, so a hand-written INSERT
+or a bad import could store anything. Every column backed by one of the domain's literal unions gets
+an explicit `check()` built from the same `@renshu/shared` const array (see `oneOf` in
+`schema.ts`), so the database constraint and the TypeScript union cannot drift. Nullable ones need
+`IS NULL OR …`.
+
+Invariants worth a `check()` rather than a comment: `entries.focus_end > focus_start`, and
+`card_stats.seen_count` equalling the sum of its three grade counts.
 
 ## The portability contract
 
@@ -38,8 +53,10 @@ SQLite is the current store, not an assumption
 Foreign keys are enforced (`PRAGMA foreign_keys = ON` on every connection — SQLite is off by
 default, so an unenforced FK would only be discovered after export).
 
-**Adding a table means updating `db:export`.** The portability promise is kept by a script that
-runs. That is part of the Definition of Done, not a follow-up.
+**Adding a table means adding it to `ALL_TABLES` in `schema.ts`** — the export iterates that, and
+derives the schema and manifest it writes from live Drizzle metadata, so neither can drift from what
+is stored. A test round-trips the export into a second database and compares row counts, which is
+what turns the portability promise into something proven rather than asserted.
 
 ## Queries
 
@@ -52,6 +69,15 @@ runs. That is part of the Definition of Done, not a follow-up.
 ## Local data
 
 The database file lives under `data/` and is gitignored — it is the user's content, not the
-project's. `npm run db:reset` is destructive and only ever touches that local file.
+project's. `npm run db:reset` is destructive and only ever touches that local file. `DATABASE_PATH`
+overrides the location; tests point it at a temp directory.
 
-Seeding is idempotent: it must be safe to run twice without duplicating the kana deck.
+Seeding is idempotent, and not by accident: it compares `(script, source_text)` against what is
+already stored rather than relying on a partial unique index, which Postgres supports and MySQL does
+not. Running it after the kana table grows adds only the new rows, and a second run adds nothing.
+
+## `card_stats` is a cache, `reviews` is the truth
+
+Every aggregate must be recomputable from `reviews` alone — `recomputeTally()` is the definition of
+what the columns mean, and a test asserts the stored row always equals it. If you add a stat, add it
+to the recompute path in the same change, or the next person cannot trust either one.
