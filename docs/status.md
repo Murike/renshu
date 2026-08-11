@@ -15,15 +15,15 @@ Updated at the end of every session — see [the tracking map](../.claude/docs/t
 | 3 — Database: schema, migration, seed, export                | ✅ Done |
 | 4 — Server API                                               | ✅ Done |
 | 5 — Register UI                                              | ✅ Done |
-| 6 — Exercise UI and stats                                    | ⏭ Next  |
-| 7 — Reconcile and end-to-end verification                    | ⬜      |
+| 6 — Exercise UI and stats                                    | ✅ Done |
+| 7 — Reconcile and end-to-end verification                    | ⏭ Next  |
 
-**The backend is complete and the register screen works.** `npm run dev` boots the API on :3000 and
-the SPA on :5173: `/register` takes a pasted sentence, gives any symbol a reading, merges symbols
-into spans, picks a focus, previews the ruby and romaji live, and saves.
+**v1 is functionally complete.** `npm run dev` boots the API on :3000 and the SPA on :5173, and all
+four screens work: register content with per-symbol furigana, practise it in three modes with
+self-grading, browse and edit what you have stored, and read the telemetry.
 
-`/exercise`, `/library` and `/stats` are still placeholders — that is step 6. Everything they need
-already exists on the server.
+What remains is step 7 — the reconciliation pass: an end-to-end run of the acceptance criteria, the
+portability proof, and a clean-clone check of the README quickstart.
 
 ### The API
 
@@ -37,21 +37,47 @@ already exists on the server.
 | `GET /api/stats`             | Rollups overall and per mode                                  |
 | `GET /api/kana`              | The reference chart (126 rows, 102 in the deck)               |
 
-Verified at the end of step 5: `npm run typecheck` (3 workspaces), `npm run test` (240 tests),
-`npx oxlint .` (clean), `npx oxfmt --check .` (clean), `npm run build`, plus the dev stack booted and
-the register payload saved through Vite's proxy into the real database.
+Verified at the end of step 6: `npm run typecheck` (3 workspaces), `npm run test` (262 tests),
+`npx oxlint .` (clean), `npx oxfmt --check .` (clean), `npm run build`, plus the full loop driven
+against the live stack — two entries registered through Vite's proxy, a three-card session graded
+success/partial/fail, and the stats reflecting exactly those three reviews.
 
-## Next up — step 6
+## Next up — step 7 (reconcile)
 
-The exercise runner and the stats page. The server already returns everything needed — a session is a
-batch of cards each carrying a prompt that cannot contain its answer, plus the entry as the reveal:
+- Walk the [acceptance criteria](../specs/v1-foundation/spec.md#acceptance-criteria) one by one and
+  record the result of each.
+- Portability proof beyond the round-trip test: `db:export`, then load it somewhere else and compare.
+- Verify the README quickstart from a clean clone (`npm install` → `db:reset` → `dev`), since that is
+  the path a future reader actually takes.
+- Mark the spec `Shipped`, and note honestly what v1 does not do.
 
-- mode and filter picker → `GET /api/exercise/session`;
-- runner: prompt → **Reveal** → three equal grade buttons → next, with keyboard shortcuts (space to
-  reveal, `1`/`2`/`3` to grade) because a mouse round trip per card is the difference between using
-  this daily and not;
-- grading is impossible before revealing — make it unrepresentable in the UI, not merely discouraged;
-- session summary, then the library (browse and edit) and the stats page from `GET /api/stats`.
+## Changed 2026-08-11 — step 6
+
+The exercise runner, the library and the stats page. 22 more component tests (48 in `web`).
+
+- **The reveal gate is structural.** Before revealing, the grade buttons are not disabled — they do
+  not exist, and the keyboard handler ignores `1`/`2`/`3`. A test asserts both, because "disabled"
+  is a style and absence is a guarantee.
+- **The three grades are equals.** Same size, same weight, `partial` as easy to hit as `success`
+  (ADR 0004). Keyboard: space reveals, `1`/`2`/`3` grade — drilling is repetitive enough that a mouse
+  round trip per card decides whether this gets used daily.
+- **A grade that fails to record holds the card** and says so, rather than advancing. A silently
+  dropped grade is worse than an interruption, because the telemetry is the whole point.
+- **The summary lists what was not fully recalled**, which is the reason the telemetry exists.
+- **Library** browses, searches and edits the text fields, and deletes with a confirmation naming what
+  goes with it. Emptying a field sends `null` (clear), never `""` — the semantics from step 4, now
+  exercised from the UI side too.
+- **Stats** shows totals and a per-mode table, with a note that the numbers are recomputable from the
+  ledger rather than being the only copy.
+
+A test-isolation bug caught here, now in the `testing` skill: Vue Test Utils does not unmount for you,
+so a still-mounted `ExerciseView` from an earlier test was answering keystrokes meant for the current
+one — a keyboard test passed for entirely the wrong reason. `enableAutoUnmount(afterEach)` is now
+required in any web test file whose component touches `window`.
+
+Scope note: **re-segmenting an existing entry is not editable in v1.** The library edits the text
+fields; changing furigana or the focus means delete and register again. The API already supports it,
+so this is a UI gap, recorded in the spec's out-of-scope section rather than left implicit.
 
 ## Changed 2026-08-11 — step 5
 

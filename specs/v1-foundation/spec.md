@@ -80,3 +80,9 @@ was last seen. Every review is kept as an event, so any aggregate can be recompu
 
 OAuth · SRS scheduling · handwriting capture · audio · deck import/export · multiple focus points
 per entry · mobile-specific layout.
+
+**Re-segmenting an existing entry.** The library edits the text fields — the answer, both
+translations, tags and notes — but not the segments, their readings, or the focus range. Redoing
+those means rebuilding the whole editor state for an entry, and the cheap path is to delete and
+register it again. The API already supports it (`PATCH` accepts `segments` and `focus`), so this is a
+UI gap rather than a missing capability.

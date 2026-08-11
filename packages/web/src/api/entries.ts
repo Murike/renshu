@@ -44,3 +44,26 @@ export const listEntries = (params: { kind?: string; search?: string; limit?: nu
 
   return request(`/api/entries?${query.toString()}`, EntryListSchema);
 };
+
+/**
+ * Absent key = unchanged, explicit `null` = clear. Re-segmenting an entry is not editable here in
+ * v1 — delete and register it again.
+ */
+export type EntryPatchInput = {
+  focusAnswer?: string | null;
+  translation?: string | null;
+  focusTranslation?: string | null;
+  tags?: readonly string[];
+  notes?: string | null;
+};
+
+export const patchEntry = (id: string, patch: EntryPatchInput) =>
+  request(`/api/entries/${id}`, CreatedEntrySchema, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+
+export const deleteEntry = async (id: string): Promise<void> => {
+  const response = await fetch(`/api/entries/${id}`, { method: "DELETE" });
+  if (!response.ok) throw new Error(`Could not delete entry (${response.status}).`);
+};

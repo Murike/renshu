@@ -13,13 +13,22 @@ Vitest. Tests live next to the code as `*.test.ts`.
 | ----------- | ----------------- | -------------------------------------------------------------------------------------------------------------- |
 | Pure logic  | `packages/shared` | The kana engine, the segment invariants, the selection weighting. Fast, exhaustive, no mocks.                  |
 | Integration | `packages/server` | Real routes against a real SQLite file in a temp directory — migrate, seed, exercise the API, assert the rows. |
-| Component   | `packages/web`    | Only the segment editor's behaviour. Not screenshots of layout.                                                |
+| Component   | `packages/web`    | Behaviour and contracts — the segment editor, the save payload, the runner's reveal gate. Never layout.        |
 
 Most of the value is in the first row. `shared` has no I/O, so there is no excuse for a shallow
 test there, and everything downstream depends on it being right.
 
 **Never mock the database.** `better-sqlite3` on a temp file is faster than the mock you'd write and
 it tests what actually runs.
+
+**`enableAutoUnmount(afterEach)` in any web test file whose component touches `window`.** Vue Test
+Utils does not unmount for you, so a component from an earlier test stays alive and answers events
+meant for the current one. This was a real failure: a keystroke test passed for the wrong reason
+because a still-mounted runner from three tests earlier handled the key.
+
+**Stub `fetch` by URL, not per call.** A view that fetches a session and then posts a review needs
+the two to behave differently; branching on the path inside one mock keeps that readable and lets a
+test assert exactly which requests were made.
 
 ## Non-negotiable
 

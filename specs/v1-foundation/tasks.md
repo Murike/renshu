@@ -60,11 +60,17 @@ One step per commit. Each step ends green (`npm run typecheck && npm run test`) 
 
 ## 6 — Exercise UI and stats
 
-- [ ] Mode and filter picker
-- [ ] Session runner: prompt → reveal → three-way grade, keyboard shortcuts
-- [ ] Session summary
-- [ ] Library (browse and edit entries)
-- [ ] Stats page
+- [x] Mode and filter picker
+- [x] Session runner: prompt → reveal → three-way grade, keyboard shortcuts
+- [x] Grade buttons do not exist before the reveal, rather than being disabled
+- [x] A grade that fails to record holds the card instead of vanishing
+- [x] Session summary with what was not fully recalled
+- [x] Library: browse, search, edit the text fields, delete
+- [x] Stats page: totals and per-mode rollups
+- [x] Component tests for the runner, the library, and the reveal gate
+
+Not editable in v1: re-segmenting an entry (its furigana and focus). Delete and register it again —
+recorded in Deferred in the spec.
 
 ## 7 — Reconcile
 
