@@ -45,8 +45,26 @@ export const EntryDraftSchema = EntryFieldsSchema.superRefine((draft, ctx) => {
   }
 });
 
-/** Shallow merge on update; the focus range is re-checked server-side against the merged result. */
-export const EntryPatchSchema = EntryFieldsSchema.partial();
+/**
+ * Shallow merge on update: an absent key means unchanged, and an explicit `null` **clears** the
+ * field. That is why this is not simply `EntryFieldsSchema.partial()` — `.partial()` only makes a
+ * field optional, so `null` would be rejected and clearing a translation would be impossible.
+ *
+ * Only the columns that are nullable in the database can be cleared. `segments`, `focus` and `tags`
+ * can be replaced but never emptied to null, so they stay merely optional.
+ *
+ * The focus range is re-checked server-side against the merged segments, since a patch that shortens
+ * the text can invalidate a focus the client never mentioned.
+ */
+export const EntryPatchSchema = z.object({
+  segments: SegmentsSchema.optional(),
+  focus: FocusRangeSchema.optional(),
+  focusAnswer: z.string().min(1).nullable().optional(),
+  translation: z.string().min(1).nullable().optional(),
+  focusTranslation: z.string().min(1).nullable().optional(),
+  tags: z.array(z.string().min(1)).optional(),
+  notes: z.string().min(1).nullable().optional(),
+});
 
 /** The live preview needs only the text and the focus — no translations yet. */
 export const PreviewRequestSchema = z.object({

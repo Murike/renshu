@@ -38,6 +38,12 @@ export const badRequest = (c: Context, error: ZodError) =>
     400,
   );
 
+export const malformedJson = (c: Context) =>
+  c.json<ApiError>(
+    { error: { code: "malformed_json", message: "Request body is not valid JSON." } },
+    400,
+  );
+
 export const notFound = (c: Context, message = "Not found.") =>
   c.json<ApiError>({ error: { code: "not_found", message } }, 404);
 

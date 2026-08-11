@@ -13,37 +13,71 @@ Updated at the end of every session — see [the tracking map](../.claude/docs/t
 | 1 — Scaffold and documentation system                        | ✅ Done |
 | 2 — `@renshu/shared`: kana table, romaji, schemas, weighting | ✅ Done |
 | 3 — Database: schema, migration, seed, export                | ✅ Done |
-| 4 — Server API                                               | ⏭ Next  |
-| 5 — Register UI                                              | ⬜      |
+| 4 — Server API                                               | ✅ Done |
+| 5 — Register UI                                              | ⏭ Next  |
 | 6 — Exercise UI and stats                                    | ⬜      |
 | 7 — Reconcile and end-to-end verification                    | ⬜      |
 
-The domain logic and the store are both in place. `npm run db:reset` builds a database at
-`data/renshu.db` with 204 seeded kana cards; reviews record through `recordReview`, and
-`npm run db:export` writes a reloadable copy of everything. `npm run dev` boots the API on :3000 and
-the SPA on :5173 with `/api` proxied through, but the API still serves only `/api/health` and the
-four SPA routes are placeholders.
+**The whole backend works.** Everything can be driven over HTTP: register content with furigana,
+build a weighted practice session, grade a card, watch the telemetry move, read the stats.
 
-What is missing is the middle: no routes read or write entries yet, and nothing in the UI does
-anything.
+Only the UI is missing. `npm run dev` boots the API on :3000 and the SPA on :5173 with `/api`
+proxied, but the four SPA routes are still placeholders.
 
-Verified at the end of step 3: `npm run typecheck` (3 workspaces), `npm run test` (160 tests),
-`npx oxlint .` (clean), `npx oxfmt --check .` (clean), plus `db:reset` → `db:seed` (idempotent) →
-review → `db:export` run for real.
+### The API
 
-## Next up — step 4
+| Route                        | Purpose                                                      |
+| ---------------------------- | ------------------------------------------------------------ |
+| `POST /api/entries/preview`  | Derives reading, romaji, focus text and warnings; no writes   |
+| `GET/POST /api/entries`      | List (kind, search, tag, paging) and create                   |
+| `GET/PATCH/DELETE /api/entries/:id` | Read, shallow-merge update, delete                    |
+| `GET /api/exercise/session`  | A weighted batch of cards, each with a prompt and its reveal  |
+| `POST /api/reviews`          | Records a grade, returns the updated tally                    |
+| `GET /api/stats`             | Rollups overall and per mode                                  |
+| `GET /api/kana`              | The reference chart (126 rows, 102 in the deck)               |
 
-The API in `@renshu/server`, following the `api-conventions` skill — Zod above every handler,
-`safeParse`, resource-named response keys, and `getCurrentUser()` as the only place that answers who
-the user is:
+Verified at the end of step 4: `npm run typecheck` (3 workspaces), `npm run test` (210 tests),
+`npx oxlint .` (clean), `npx oxfmt --check .` (clean), plus every route exercised with `curl`
+against the real server.
 
-- `POST /api/entries/preview` — segments in, derived reading/romaji/warnings out, for the live
-  register preview;
-- entries CRUD, recomputing derived fields with `deriveContent` and calling `reconcileCards` on
-  every write;
-- `GET /api/exercise/next` — filters in SQL, `cardWeight`/`sampleWeighted` in TypeScript;
-- `POST /api/reviews`, `GET /api/stats`, `GET /api/kana`;
-- integration tests against a temp SQLite file, one invalid payload per route.
+## Next up — step 5
+
+The register UI, following the `frontend` skill. The segment editor is the one genuinely complex
+component and its contract is written down there: paste → one chip per grapheme via
+`Intl.Segmenter` → a reading input per chip → merge adjacent chips into a span → select the focus
+range → live ruby + romaji preview via `POST /api/entries/preview` → save.
+
+The API work already removed most of the risk: derivations, prompt construction and merge semantics
+are server-side and tested, so the UI is presentation plus the editor's interaction model.
+
+## Changed 2026-08-11 — step 4
+
+The API, 50 route tests against temp databases. Three bugs the tests caught, all worth knowing:
+
+- **PATCH could not clear a field.** `EntryPatchSchema` came from `.partial()`, which makes a field
+  optional but *not* nullable — so `{"focusTranslation": null}` was rejected outright. And
+  `updateEntry` merged with `??`, which treats `null` as absent, so even once accepted it would have
+  been a silent no-op. Absent now means unchanged and `null` means clear, with `merged()` doing the
+  distinction explicitly. Both traps are written up in the `api-conventions` skill.
+- **Malformed JSON returned 500.** `c.req.json()` throws, and the throw reached `onError`. Every
+  route now goes through `parseBody`/`parseQuery` in `http/validate.ts`, which turns that into a
+  `400 malformed_json` and gives all routes one error shape. The skill's canonical snippet was
+  updated, since it showed the pattern that has this hole.
+- Also removed the placeholder `app.test.ts`; its health check lives in `routes/api.test.ts`.
+
+Design notes:
+
+- **`buildPrompt` lives in `@renshu/shared`**, not the server or the web app. A prompt is built from
+  an entry with the answer removed — `focus_meaning` strips the furigana *inside the focus range*
+  only, since reading the focus is the exercise while the surrounding context is there to be read.
+  Tests assert the prompt never contains the answer, at the shared level and again over HTTP.
+- **`GET /api/exercise/session` rather than `/next`** (the plan said `next`). A batch is where the
+  "no repeats until the others have been shown" rule already lives — `sampleWeighted` — whereas
+  serving one card at a time needs either client-supplied exclusions on every request or server-side
+  session state. Fewer round trips, and the rule stays in one tested function.
+- **Identity resolves in middleware**, so `getCurrentUser()` is the only thing that knows who the
+  user is and swapping in OAuth touches `auth.ts` alone.
+- A card belonging to another user gets a **404, not a 403** — a 403 confirms the id exists.
 
 ## Changed 2026-08-11 — step 3
 

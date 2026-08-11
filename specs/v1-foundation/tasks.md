@@ -35,11 +35,15 @@ One step per commit. Each step ends green (`npm run typecheck && npm run test`) 
 
 ## 4 — Server API
 
-- [ ] `getCurrentUser()` seam, `onError`, error shape
-- [ ] `POST /api/entries/preview`
-- [ ] Entries CRUD with derived-field recompute and card reconciliation
-- [ ] `GET /api/exercise/next`, `POST /api/reviews`, `GET /api/stats`, `GET /api/kana`
-- [ ] Integration tests on a temp SQLite file
+- [x] `getCurrentUser()` seam via middleware, `onError`, error shape
+- [x] `parseBody`/`parseQuery` so malformed JSON is a 400, not a 500
+- [x] `POST /api/entries/preview`
+- [x] Entries CRUD with derived-field recompute and card reconciliation
+- [x] PATCH merge semantics: absent = unchanged, `null` = clear
+- [x] `buildPrompt` in shared — prompts that cannot carry their own answer
+- [x] `GET /api/exercise/session` (a batch, not `next` — see docs/status.md), `POST /api/reviews`,
+      `GET /api/stats`, `GET /api/kana`
+- [x] Integration tests on a temp SQLite file, invalid payload per route
 
 ## 5 — Register UI
 
