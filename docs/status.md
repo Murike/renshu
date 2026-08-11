@@ -14,15 +14,16 @@ Updated at the end of every session — see [the tracking map](../.claude/docs/t
 | 2 — `@renshu/shared`: kana table, romaji, schemas, weighting | ✅ Done |
 | 3 — Database: schema, migration, seed, export                | ✅ Done |
 | 4 — Server API                                               | ✅ Done |
-| 5 — Register UI                                              | ⏭ Next  |
-| 6 — Exercise UI and stats                                    | ⬜      |
+| 5 — Register UI                                              | ✅ Done |
+| 6 — Exercise UI and stats                                    | ⏭ Next  |
 | 7 — Reconcile and end-to-end verification                    | ⬜      |
 
-**The whole backend works.** Everything can be driven over HTTP: register content with furigana,
-build a weighted practice session, grade a card, watch the telemetry move, read the stats.
+**The backend is complete and the register screen works.** `npm run dev` boots the API on :3000 and
+the SPA on :5173: `/register` takes a pasted sentence, gives any symbol a reading, merges symbols
+into spans, picks a focus, previews the ruby and romaji live, and saves.
 
-Only the UI is missing. `npm run dev` boots the API on :3000 and the SPA on :5173 with `/api`
-proxied, but the four SPA routes are still placeholders.
+`/exercise`, `/library` and `/stats` are still placeholders — that is step 6. Everything they need
+already exists on the server.
 
 ### The API
 
@@ -36,19 +37,50 @@ proxied, but the four SPA routes are still placeholders.
 | `GET /api/stats`             | Rollups overall and per mode                                  |
 | `GET /api/kana`              | The reference chart (126 rows, 102 in the deck)               |
 
-Verified at the end of step 4: `npm run typecheck` (3 workspaces), `npm run test` (210 tests),
-`npx oxlint .` (clean), `npx oxfmt --check .` (clean), plus every route exercised with `curl`
-against the real server.
+Verified at the end of step 5: `npm run typecheck` (3 workspaces), `npm run test` (240 tests),
+`npx oxlint .` (clean), `npx oxfmt --check .` (clean), `npm run build`, plus the dev stack booted and
+the register payload saved through Vite's proxy into the real database.
 
-## Next up — step 5
+## Next up — step 6
 
-The register UI, following the `frontend` skill. The segment editor is the one genuinely complex
-component and its contract is written down there: paste → one chip per grapheme via
-`Intl.Segmenter` → a reading input per chip → merge adjacent chips into a span → select the focus
-range → live ruby + romaji preview via `POST /api/entries/preview` → save.
+The exercise runner and the stats page. The server already returns everything needed — a session is a
+batch of cards each carrying a prompt that cannot contain its answer, plus the entry as the reveal:
 
-The API work already removed most of the risk: derivations, prompt construction and merge semantics
-are server-side and tested, so the UI is presentation plus the editor's interaction model.
+- mode and filter picker → `GET /api/exercise/session`;
+- runner: prompt → **Reveal** → three equal grade buttons → next, with keyboard shortcuts (space to
+  reveal, `1`/`2`/`3` to grade) because a mouse round trip per card is the difference between using
+  this daily and not;
+- grading is impossible before revealing — make it unrepresentable in the UI, not merely discouraged;
+- session summary, then the library (browse and edit) and the stats page from `GET /api/stats`.
+
+## Changed 2026-08-11 — step 5
+
+The register screen, 30 component tests in a new `web` vitest project (jsdom + the Vue plugin).
+
+- **`SegmentEditor.vue`** — the one genuinely complex component. Chips are graphemes via
+  `Intl.Segmenter`; each has a reading input where empty means *no* reading rather than an empty one;
+  one selection concept drives both actions ("Merge selected" and "Set as focus"), and only a
+  contiguous run qualifies for either.
+- **`splitWithFocus` added to shared.** `mergeWithFocus` existed, but splitting a chip *before* the
+  focus would have shifted every later index and moved the focus silently — the exact bug the merge
+  helper was written to prevent, missing its mirror. Now symmetric, with tests for both directions.
+- **`RubyText.vue`** uses real `<ruby>`/`<rt>` markup rather than positioned spans: it survives
+  copy-paste and screen readers handle it.
+- **The preview derives locally** with the same `@renshu/shared` functions the server stores with, so
+  it cannot disagree with the stored row and there is no request per keystroke. Verified in the
+  browser pipeline: the compiled module really does
+  `import { deriveContent, segmentize } from ".../packages/shared/src/index.ts"`.
+  `POST /api/entries/preview` remains the same derivation for callers that are not this app.
+- **The save sends no derived fields** — segments, focus and translations only. A test asserts the
+  payload has no `sourceText`, `reading`, `romaji` or `focusText`, because sending them is how two
+  ends start to disagree.
+- **The API client validates every response** against a shared schema instead of casting.
+
+A usability subtlety, now in the `frontend` skill: merging concatenates what each part *contributed*,
+so typing `きょう` on 今 and then merging with 日 gives `きょう日` — correct, since the unread 日
+contributed itself. The natural order is merge first, then read the span; the unread-character warning
+catches it either way. Two of my first test attempts failed on exactly this, which is how it got
+documented.
 
 ## Changed 2026-08-11 — step 4
 

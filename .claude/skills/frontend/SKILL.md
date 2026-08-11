@@ -58,12 +58,27 @@ The one genuinely complex component (`components/SegmentEditor.vue`). Its contra
 2. Each chip has a reading input; empty means "no reading", not empty string.
 3. Selecting **adjacent** chips and merging produces one chip carrying one reading (今日 → きょう).
    Merged chips can be split back. Non-adjacent selections cannot merge.
+   - Merging concatenates what each part *contributed* — its reading, or its own text if it has
+     none. So typing `きょう` on 今 and then merging with 日 yields `きょう日`, which is correct
+     behaviour and not a bug: the unread 日 contributed itself. The natural order is **merge first,
+     then type the reading on the span**, and the unread-character warning surfaces it either way.
+   - Splitting drops the reading, because there is no way to know how it distributed.
 4. A separate pass selects the **focus range** over the same chips — contiguous, at least one chip.
 5. The live preview renders the ruby text plus derived romaji, and shows a non-blocking warning when
    the derived reading still contains non-kana.
 
-Derivations in the preview call the same `@renshu/shared` functions the server uses. That is the
-whole reason `shared` is runtime-agnostic — see the `japanese-content-model` skill.
+**Any structural change carries the focus with it.** Use `mergeWithFocus` and `splitWithFocus` from
+`@renshu/shared`, never `mergeSegments`/`splitSegment` plus a mental note — a merge or split before
+the focus shifts every later index, and a focus that moves silently is exactly the bug this component
+exists to avoid. Two component tests pin it.
+
+Derivations in the preview call the same `@renshu/shared` functions the server uses, locally, with no
+request per keystroke — that is the whole reason `shared` is runtime-agnostic. `POST
+/api/entries/preview` exposes the identical derivation for callers that are not this app.
+
+**Derived values are never sent on save.** The client posts segments, focus and the translations; the
+server recomputes source text, reading, romaji and focus text. A test asserts the payload contains
+none of them, because sending them is how the two ends start to disagree.
 
 ## Exercise UI
 

@@ -10,6 +10,7 @@ import {
   remapFocus,
   segmentize,
   splitSegment,
+  splitWithFocus,
   type Segment,
 } from "./segments";
 
@@ -147,6 +148,43 @@ describe("mergeWithFocus", () => {
 
     expect(focusedTextBefore).toBe("暑い");
     expect(focusedTextAfter).toBe("暑い");
+  });
+});
+
+describe("splitWithFocus", () => {
+  // The mirror of the merge case: splitting adds segments, so a split before the focus must push it.
+  it("keeps the focus pointing at the same text when the split is before it", () => {
+    const merged = mergeWithFocus(kyou, { start: 3, end: 5 }, { start: 0, end: 2 });
+    expect(joinSegments(merged.segments.slice(merged.focus.start, merged.focus.end))).toBe("暑い");
+
+    const split = splitWithFocus(merged.segments, merged.focus, 0);
+
+    expect(split.focus).toEqual({ start: 3, end: 5 });
+    expect(joinSegments(split.segments.slice(split.focus.start, split.focus.end))).toBe("暑い");
+  });
+
+  it("leaves the focus alone when the split is after it", () => {
+    const merged = mergeWithFocus(kyou, { start: 0, end: 2 }, { start: 3, end: 5 });
+    const split = splitWithFocus(merged.segments, merged.focus, merged.segments.length - 2);
+
+    expect(split.focus).toEqual({ start: 0, end: 2 });
+  });
+
+  it("widens the focus when the split happens inside it", () => {
+    const merged = mergeWithFocus(kyou, { start: 0, end: 3 }, { start: 0, end: 2 });
+    expect(merged.focus).toEqual({ start: 0, end: 2 });
+
+    const split = splitWithFocus(merged.segments, merged.focus, 0);
+
+    expect(split.focus).toEqual({ start: 0, end: 3 });
+    expect(joinSegments(split.segments.slice(split.focus.start, split.focus.end))).toBe("今日は");
+  });
+
+  it("is a no-op for a single-character segment", () => {
+    const split = splitWithFocus(kyou, { start: 3, end: 5 }, 2);
+
+    expect(split.focus).toEqual({ start: 3, end: 5 });
+    expect(split.segments).toHaveLength(kyou.length);
   });
 });
 

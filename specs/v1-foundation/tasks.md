@@ -47,11 +47,16 @@ One step per commit. Each step ends green (`npm run typecheck && npm run test`) 
 
 ## 5 — Register UI
 
-- [ ] `SegmentEditor.vue` — chips, readings, merge/split
-- [ ] Focus range selection
-- [ ] Answer and translation fields
-- [ ] Live ruby + romaji preview with soft warning
-- [ ] Save
+- [x] Typed API client validating every response against a shared schema
+- [x] `RubyText.vue` — real `<ruby>` markup, focus highlighted
+- [x] `SegmentEditor.vue` — grapheme chips, per-chip readings, merge/split, one selection driving
+      both merge and focus
+- [x] `splitWithFocus` in shared — the missing mirror of `mergeWithFocus`
+- [x] Focus range selection
+- [x] Answer and translation fields
+- [x] Live ruby + romaji preview with the soft warning, derived locally from shared
+- [x] Save, with the confirmation naming the cards it created
+- [x] Component tests: the editor's contract, and the save payload
 
 ## 6 — Exercise UI and stats
 

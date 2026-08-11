@@ -112,6 +112,35 @@ export const mergeWithFocus = (
   focus: remapFocus(focus, range),
 });
 
+/**
+ * Moves a focus range across a split, which is the mirror of `remapFocus`: a split adds segments, so
+ * indices after it shift right, and a split inside the focus widens it.
+ */
+export const remapFocusAfterSplit = (
+  focus: FocusRange,
+  index: number,
+  added: number,
+): FocusRange => {
+  if (added <= 0) return focus;
+  if (index >= focus.end) return focus;
+  if (index < focus.start) return { start: focus.start + added, end: focus.end + added };
+  return { start: focus.start, end: focus.end + added };
+};
+
+/** Split and carry the focus with it — the counterpart to `mergeWithFocus`. */
+export const splitWithFocus = (
+  segments: readonly Segment[],
+  focus: FocusRange,
+  index: number,
+): { segments: Segment[]; focus: FocusRange } => {
+  const next = splitSegment(segments, index);
+
+  return {
+    segments: next,
+    focus: remapFocusAfterSplit(focus, index, next.length - segments.length),
+  };
+};
+
 /** Why a focus range is invalid, or null when it is fine. Shared by the schema and the server. */
 export const focusProblem = (segments: readonly Segment[], focus: FocusRange): string | null => {
   if (focus.end <= focus.start) return "Focus must cover at least one segment.";
