@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local database + generated exports (the DB is personal data, never committed)
+data/
+export/
+
+# Session scratch — see .claude/docs/tracking.md
+.claude/plans/
+
+.DS_Store
+.env
+.env.*
+!.env.example

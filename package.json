@@ -1,0 +1,40 @@
+{
+  "name": "renshu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Japanese practice platform: register your own content with per-symbol furigana, drill it as self-graded cards.",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/web"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm run dev -w @renshu/server",
+    "dev:web": "npm run dev -w @renshu/web",
+    "build": "npm run build -w @renshu/web",
+    "start": "npm run start -w @renshu/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "oxlint .",
+    "lint:fix": "oxlint --fix . && oxfmt .",
+    "format": "oxfmt .",
+    "db:generate": "npm run db:generate -w @renshu/server",
+    "db:migrate": "npm run db:migrate -w @renshu/server",
+    "db:seed": "npm run db:seed -w @renshu/server",
+    "db:reset": "npm run db:reset -w @renshu/server",
+    "db:export": "npm run db:export -w @renshu/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "oxfmt": "^0.62.0",
+    "oxlint": "^1.77.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

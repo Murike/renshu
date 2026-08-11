@@ -1,0 +1,61 @@
+# v1 Foundation — tasks
+
+One step per commit. Each step ends green (`npm run typecheck && npm run test`) and updates
+[`docs/status.md`](../../docs/status.md).
+
+## 1 — Scaffold and documentation system
+
+- [x] Workspaces, tsconfigs, oxlint/oxfmt, vitest
+- [x] `CLAUDE.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `README.md`
+- [x] `.claude/docs/tracking.md` — the tracking map
+- [x] Skills: japanese-content-model, exercise-engine, database, api-conventions, frontend, testing
+- [x] ADRs 0001–0006
+- [x] This spec
+
+## 2 — `@renshu/shared`
+
+- [x] Canonical kana table (gojūon, dakuten, handakuten, yōon, foreign-sound combinations)
+- [x] `kanaToRomaji()` + `isKana()` + `unreadCharacters()`, golden tests
+- [x] Segment and entry Zod schemas; `deriveContent()` deriving reading, romaji, focus text, warnings
+- [x] `segmentize()` over `Intl.Segmenter`, merge/split/`mergeWithFocus` helpers
+- [x] `eligibleModes()` — which cards an entry supports
+- [x] Selection weighting + `pickWeighted`/`sampleWeighted`, monotonicity tests
+
+## 3 — Database
+
+- [ ] Drizzle schema: `users`, `entries`, `cards`, `reviews`, `card_stats`
+- [ ] Generated migration, reviewed before applying
+- [ ] Seed: local user + full kana deck, idempotent
+- [ ] `db:export` → JSONL per table + dialect-neutral schema
+- [ ] Test: `card_stats` recomputable from `reviews`
+
+## 4 — Server API
+
+- [ ] `getCurrentUser()` seam, `onError`, error shape
+- [ ] `POST /api/entries/preview`
+- [ ] Entries CRUD with derived-field recompute and card reconciliation
+- [ ] `GET /api/exercise/next`, `POST /api/reviews`, `GET /api/stats`, `GET /api/kana`
+- [ ] Integration tests on a temp SQLite file
+
+## 5 — Register UI
+
+- [ ] `SegmentEditor.vue` — chips, readings, merge/split
+- [ ] Focus range selection
+- [ ] Answer and translation fields
+- [ ] Live ruby + romaji preview with soft warning
+- [ ] Save
+
+## 6 — Exercise UI and stats
+
+- [ ] Mode and filter picker
+- [ ] Session runner: prompt → reveal → three-way grade, keyboard shortcuts
+- [ ] Session summary
+- [ ] Library (browse and edit entries)
+- [ ] Stats page
+
+## 7 — Reconcile
+
+- [ ] End-to-end: register 今日は暑いです, drill all three modes, verify the telemetry
+- [ ] Portability proof: export, reload elsewhere, compare row counts
+- [ ] `README` quickstart verified from a clean clone
+- [ ] Spec marked Shipped, `docs/status.md` updated
