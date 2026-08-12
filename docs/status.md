@@ -69,6 +69,37 @@ Known and accepted: `npm audit` reports 4 moderate advisories from the esbuild b
 `drizzle-kit`, a local-only CLI whose dev server is never started. The only "fix" is a 13-minor
 downgrade. Revisit when `drizzle-kit` updates its own dependency.
 
+## Changed 2026-08-12 — db:backup and db:restore
+
+One command each way, because "back up the data dir" turned out to be unsafe advice.
+
+- **`npm run db:backup`** — `VACUUM INTO` a single file in `backups/`. Safe with the server running.
+  This matters more than it sounds: WAL mode means recent writes can still be in `renshu.db-wal`, and
+  on the live database that WAL was **larger than the database itself** — so `cp renshu.db backup.db`
+  would have silently dropped everything registered recently. A test pins the difference by comparing
+  a byte copy against a snapshot.
+- **`npm run db:restore`** — newest snapshot by default, `BACKUP_FILE` to choose. It refuses when
+  anything still holds the database open, snapshots whatever it is about to replace (so a restore is
+  reversible), clears stale sidecars, and re-runs migrations so an older snapshot regains its
+  triggers. It restores via `VACUUM INTO` too, so a source with its own uncheckpointed WAL — a
+  hand-made `cp -a data/` — comes across complete.
+- Both share `db/guards.ts` with `db:reset`: `inspectContent`, `holdsIrreplaceableContent`,
+  `hasExclusiveAccess`, `databaseProblem` (which refuses to restore a file that is not a renshu
+  database, or is corrupt).
+
+**The lock detection was measured rather than assumed, and the first design was wrong.** In WAL mode
+`BEGIN EXCLUSIVE` and `wal_checkpoint(TRUNCATE)` both succeed with a server attached; only
+`PRAGMA locking_mode = EXCLUSIVE` followed by a write returns `SQLITE_BUSY`. The table is in the
+`database` skill. A second finding from the same test: the probe needs a short busy timeout, or it
+blocks five seconds before answering.
+
+Verified against the real running server: `db:backup` captured all 11 entries while it was up, and
+`db:restore` refused with the server attached and left the database untouched. The success path was
+proven on an isolated database — backup, diverge, restore, and the replaced state recoverable.
+
+Still missing: `db:import` (restoring from the JSONL export). `db:export` remains the
+get-out-of-SQLite artifact; backup/restore is the round trip.
+
 ## Changed 2026-08-12 — script labelling, and a data-loss guard
 
 Two things, one of them a mistake worth recording rather than burying.

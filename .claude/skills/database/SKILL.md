@@ -85,9 +85,37 @@ overrides it and exports a backup first (an env var rather than a flag, because 
 `--force` on its way through the workspace script). The guard exists because an agent destroyed real
 content this way; treat it as a backstop, not as permission.
 
-**Stop the dev server before resetting.** A running process keeps the deleted file open and goes on
-serving it, so requests appear to succeed against a database that no longer exists — which is how the
-data loss above stayed invisible, and how a verification run produced results from a phantom file.
+**Stop the dev server before resetting or restoring.** A running process keeps the deleted file open
+and goes on serving it, so requests appear to succeed against a database that no longer exists —
+which is how the data loss above stayed invisible, and how a verification run produced results from a
+phantom file. `db:restore` refuses when it cannot get exclusive access, for exactly this reason.
+
+## Backups
+
+`db:backup` snapshots with `VACUUM INTO`, and that choice is load-bearing. WAL mode means committed
+data can still be in `renshu.db-wal` — on a live database the WAL has been observed **larger than the
+main file** — so `cp renshu.db backup.db` silently loses recent writes. `VACUUM INTO` reads database
+and WAL together and writes one checkpointed file, atomically, without stopping the server. A test
+pins the difference by comparing a byte copy against a snapshot.
+
+`db:restore` is `VACUUM INTO` in the other direction rather than a file copy, which means a source
+with its own uncheckpointed WAL (a hand-made `cp -a data/`) restores completely, and no mismatched
+sidecars can be left behind. It snapshots what it replaces first, so a restore is reversible.
+
+### Detecting "the server still has it open"
+
+Measured, not assumed — in WAL mode the obvious candidates do **not** work:
+
+| Attempt | With a server attached |
+|---|---|
+| `BEGIN EXCLUSIVE` | succeeds — readers don't block writers in WAL |
+| `PRAGMA wal_checkpoint(TRUNCATE)` | succeeds |
+| `PRAGMA locking_mode = EXCLUSIVE` then a write | **SQLITE_BUSY** ✓ |
+
+Only the third detects it, after a read *or* a write. It is what `hasExclusiveAccess` uses, with a
+short busy timeout so it answers immediately instead of blocking on the default five seconds — erring
+short is safe, because it can only make the answer more cautious, and answering "free" while
+something is attached is the failure that loses data.
 
 Seeding is idempotent, and not by accident: it compares `(script, source_text)` against what is
 already stored rather than relying on a partial unique index, which Postgres supports and MySQL does

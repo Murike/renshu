@@ -45,14 +45,29 @@ npm run dev          # server + web
 ## Your data
 
 Everything lives in a local SQLite file under `data/`, which is gitignored — it is your content, not
-the project's. That also means there is no copy: **`npm run db:export` is your backup.** It writes
-everything out in a form another database can read; the rules that keep that true are the
-[portability contract](./ARCHITECTURE.md#portability-contract).
+the project's. That also means there is no copy but the ones you make.
+
+```bash
+npm run db:backup     # a complete snapshot; safe to run with the server up
+npm run db:restore    # put the newest snapshot back; stop the server first
+```
+
+Snapshots land in `backups/` (also gitignored) and **nothing is ever pruned automatically**. Restore
+takes the newest by default; `BACKUP_FILE=backups/renshu-….db npm run db:restore` picks another, and
+a restore snapshots whatever it replaces first, so it is reversible too.
+
+Do **not** back up by copying `data/renshu.db` yourself. The database runs in WAL mode, so recent
+writes can still be sitting in `renshu.db-wal` — a copy of the main file alone can silently miss
+everything you added recently. `db:backup` uses `VACUUM INTO`, which reads both together.
 
 `npm run db:reset` rebuilds the kana deck from scratch and **refuses** once you have registered
 anything of your own, because the deck can be regenerated and your sentences cannot. If you really
-mean it, `RENSHU_FORCE_RESET=1 npm run db:reset` exports a backup first and tells you where. Stop the
-dev server before either — a running server keeps serving the old file and hides what happened.
+mean it, `RENSHU_FORCE_RESET=1 npm run db:reset` exports a copy first and tells you where.
+
+`npm run db:export` is different and complementary: JSONL plus a portable schema, for getting your
+data out of SQLite altogether. The rules that keep that possible are the
+[portability contract](./ARCHITECTURE.md#portability-contract). There is no import command yet, so
+use `db:backup`/`db:restore` for round trips.
 
 ## Docs
 

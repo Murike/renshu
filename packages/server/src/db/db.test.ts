@@ -9,7 +9,7 @@ import { activeCardsOf, reconcileCards, retiredCardsOf } from "./cards";
 import { exportDatabase } from "./export";
 import { newId } from "./ids";
 import { applyMigrations } from "./migrate";
-import { holdsIrreplaceableContent, inspectForReset } from "./reset";
+import { holdsIrreplaceableContent, inspectContent } from "./guards";
 import { recomputeTally, recordReview, storedTally } from "./reviews";
 import { cardStats, cards, entries, reviews } from "./schema";
 import { kanaRomajiDisagreements, seed, seedKanaDeck } from "./seed";
@@ -386,7 +386,7 @@ describe("reset guard", () => {
 
   it("sees nothing worth keeping in a freshly seeded database", () => {
     seed(db);
-    const inspection = inspectForReset(db);
+    const inspection = inspectContent(db);
 
     expect(inspection).toEqual({ registeredEntries: 0, reviews: 0 });
     expect(holdsIrreplaceableContent(inspection)).toBe(false);
@@ -396,8 +396,8 @@ describe("reset guard", () => {
     seed(db);
     customEntry();
 
-    expect(inspectForReset(db).registeredEntries).toBe(1);
-    expect(holdsIrreplaceableContent(inspectForReset(db))).toBe(true);
+    expect(inspectContent(db).registeredEntries).toBe(1);
+    expect(holdsIrreplaceableContent(inspectContent(db))).toBe(true);
   });
 
   // Review history is irreplaceable even for a card whose entry came from the seed.
@@ -406,13 +406,13 @@ describe("reset guard", () => {
     const card = db.select().from(cards).all()[0];
     recordReview(db, card?.id ?? "", "partial");
 
-    const inspection = inspectForReset(db);
+    const inspection = inspectContent(db);
     expect(inspection).toMatchObject({ registeredEntries: 0, reviews: 1 });
     expect(holdsIrreplaceableContent(inspection)).toBe(true);
   });
 
   it("sees nothing worth keeping in an empty database", () => {
-    expect(holdsIrreplaceableContent(inspectForReset(db))).toBe(false);
+    expect(holdsIrreplaceableContent(inspectContent(db))).toBe(false);
   });
 });
 

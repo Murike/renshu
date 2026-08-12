@@ -2,9 +2,11 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Local database + generated exports (the DB is personal data, never committed)
+# Local database, snapshots and generated exports — all of it is personal content,
+# none of it is ever committed. `npm run db:backup` writes to backups/.
 data/
 export/
+backups/
 
 # Session scratch — see .claude/docs/tracking.md
 .claude/plans/

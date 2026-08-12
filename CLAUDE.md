@@ -130,6 +130,8 @@ Oxlint + Oxfmt (`.oxlintrc.json`, `.oxfmtrc.json`).
 | `npm run db:migrate`        | Apply pending migrations                                                 |
 | `npm run db:seed`           | Seed the local user + the full kana deck                                 |
 | `npm run db:reset`          | Drop, migrate, seed. Refuses if the database holds the user's content    |
+| `npm run db:backup`         | Complete snapshot to `backups/` via `VACUUM INTO`; safe with the server up |
+| `npm run db:restore`        | Restore the newest snapshot (`BACKUP_FILE` to choose). Refuses if the DB is open |
 | `npm run db:export`         | Dump every table to JSONL + a portable schema (see portability contract) |
 
 ## Skills
