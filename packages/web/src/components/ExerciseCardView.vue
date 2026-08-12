@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GRADES, type Grade } from "@renshu/shared";
+import { GRADES, type Grade, type Script } from "@renshu/shared";
 import { computed } from "vue";
 import type { ExerciseCard } from "../api/exercise";
 import RubyText from "./RubyText.vue";
@@ -17,6 +17,24 @@ const ASKS: Record<ExerciseCard["mode"], string> = {
   focus_meaning: "What does the highlighted part mean?",
   writing: "Write this in Japanese, by hand",
 };
+
+/** Shown in the script's own writing, which is quicker to recognise mid-drill than the romaji name. */
+const SCRIPT_LABELS: Record<Script, string> = {
+  hiragana: "ひらがな",
+  katakana: "カタカナ",
+};
+
+/**
+ * Seeded kana are one card per script, so か and カ share the prompt `ka`. The ask names the script
+ * whenever the entry pins one; registered content does not, because its reading is the user's own
+ * furigana and may mix scripts.
+ */
+const ask = computed(() => {
+  const prompt = props.card.prompt;
+  if (prompt.mode !== "romaji_to_kana" || prompt.script === null) return ASKS[props.card.mode];
+
+  return `Write this in ${prompt.script}`;
+});
 
 const GRADE_LABELS: Record<Grade, string> = {
   success: "Got it",
@@ -48,12 +66,22 @@ const seen = computed(() => {
 <template>
   <article class="card">
     <header>
-      <span class="mode">{{ ASKS[card.mode] }}</span>
+      <span class="mode">{{ ask }}</span>
       <span class="tally">{{ seen }}</span>
     </header>
 
     <div class="prompt">
-      <p v-if="card.prompt.mode === 'romaji_to_kana'" class="romaji">{{ card.prompt.romaji }}</p>
+      <div v-if="card.prompt.mode === 'romaji_to_kana'" class="romaji-prompt">
+        <span
+          v-if="card.prompt.script !== null"
+          class="script"
+          data-testid="script-chip"
+          :lang="'ja'"
+        >
+          {{ SCRIPT_LABELS[card.prompt.script] }}
+        </span>
+        <p class="romaji">{{ card.prompt.romaji }}</p>
+      </div>
 
       <!-- The focus keeps no furigana here: reading it is the exercise. The server strips it. -->
       <RubyText
@@ -146,6 +174,21 @@ header {
   align-items: center;
   justify-content: center;
   text-align: center;
+}
+
+.romaji-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.script {
+  font-size: 0.9rem;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 1rem;
+  padding: 0.1rem 0.7rem;
 }
 
 .romaji {

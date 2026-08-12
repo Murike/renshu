@@ -11,6 +11,15 @@ import { ALL_TABLES, TABLES_WITH_UPDATED_AT } from "./schema";
  * so it cannot drift from what is actually stored.
  */
 
+/**
+ * Where exports go. One place, so a scratch run pointed at `EXPORT_DIR` cannot write into the real
+ * repository — including the backup `db:reset` takes before wiping.
+ */
+export const exportRoot = (): string => {
+  const configured = process.env["EXPORT_DIR"];
+  return configured === undefined ? join(workspaceRoot(), "export") : resolve(configured);
+};
+
 /** SQLite's two storage types, and what to call them in a dialect-neutral schema. */
 const PORTABLE_TYPES: Record<string, string> = { text: "TEXT", integer: "INTEGER" };
 
@@ -141,9 +150,7 @@ export const exportDatabase = (db: Db, directory: string): readonly TableManifes
 };
 
 if (import.meta.filename === process.argv[1]) {
-  const configured = process.env["EXPORT_DIR"];
-  const directory =
-    configured === undefined ? join(workspaceRoot(), "export") : resolve(configured);
+  const directory = exportRoot();
   const manifests = exportDatabase(openDatabase(databasePath()), directory);
 
   for (const manifest of manifests) console.log(`${manifest.table}: ${manifest.rowCount} rows`);

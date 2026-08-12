@@ -1,13 +1,27 @@
 import type { Entry } from "../content/entry";
 import type { FocusRange, Segment } from "../content/segments";
-import type { ExerciseMode } from "../types";
+import type { ExerciseMode, Script } from "../types";
 
 /**
  * What a card shows *before* the reveal. Built here rather than in the web app so a prompt cannot
  * accidentally carry its own answer — see the `frontend` and `exercise-engine` skills.
  */
 export type ExercisePrompt =
-  | { mode: "romaji_to_kana"; romaji: string }
+  | {
+      mode: "romaji_to_kana";
+      romaji: string;
+      /**
+       * Which script the answer is expected in, or null when the entry does not pin one.
+       *
+       * Every seeded kana is one row per script, so か and カ both prompt `ka` — without this the
+       * prompt has two right answers and no way to say which, exactly the reason ぢ/づ are kept out
+       * of the deck. `(script, romaji)` identifies a seeded card uniquely; a test asserts it.
+       *
+       * Null for registered content, whose reading is the user's own furigana and may legitimately
+       * mix scripts.
+       */
+      script: Script | null;
+    }
   | { mode: "focus_meaning"; segments: readonly Segment[]; focus: FocusRange }
   | { mode: "writing"; translation: string };
 
@@ -28,7 +42,7 @@ export const hideReadingsInFocus = (segments: readonly Segment[], focus: FocusRa
 export const buildPrompt = (mode: ExerciseMode, entry: Entry): ExercisePrompt | null => {
   switch (mode) {
     case "romaji_to_kana":
-      return entry.romaji.length > 0 ? { mode, romaji: entry.romaji } : null;
+      return entry.romaji.length > 0 ? { mode, romaji: entry.romaji, script: entry.script } : null;
 
     case "focus_meaning":
       return entry.focusTranslation === null

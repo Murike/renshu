@@ -69,8 +69,25 @@ what turns the portability promise into something proven rather than asserted.
 ## Local data
 
 The database file lives under `data/` and is gitignored — it is the user's content, not the
-project's. `npm run db:reset` is destructive and only ever touches that local file. `DATABASE_PATH`
-overrides the location; tests point it at a temp directory.
+project's. Because it is gitignored, **there is no copy anywhere**: destroying it is final.
+
+**Never point `db:reset` at the default database.** Verification, experiments and demos set
+`DATABASE_PATH` to a throwaway file:
+
+```bash
+DATABASE_PATH=/tmp/scratch.db npm run db:reset      # correct
+npm run db:reset                                     # only when the user asks for it
+```
+
+`db:reset` now refuses when the database holds registered entries or review history — the seeded kana
+deck is reproducible from the table, a sentence the user typed is not. `RENSHU_FORCE_RESET=1`
+overrides it and exports a backup first (an env var rather than a flag, because npm swallows
+`--force` on its way through the workspace script). The guard exists because an agent destroyed real
+content this way; treat it as a backstop, not as permission.
+
+**Stop the dev server before resetting.** A running process keeps the deleted file open and goes on
+serving it, so requests appear to succeed against a database that no longer exists — which is how the
+data loss above stayed invisible, and how a verification run produced results from a phantom file.
 
 Seeding is idempotent, and not by accident: it compares `(script, source_text)` against what is
 already stored rather than relying on a partial unique index, which Postgres supports and MySQL does

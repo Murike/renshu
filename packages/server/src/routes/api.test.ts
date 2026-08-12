@@ -383,7 +383,36 @@ describe("GET /api/exercise/session", () => {
     expect(writing?.prompt).toEqual({ mode: "writing", translation: "It's hot today" });
 
     const romaji = body.session.cards.find((card) => card.mode === "romaji_to_kana");
-    expect(romaji?.prompt).toEqual({ mode: "romaji_to_kana", romaji: "kyouhaatsuidesu" });
+    expect(romaji?.prompt).toEqual({
+      mode: "romaji_to_kana",
+      romaji: "kyouhaatsuidesu",
+      // Registered content pins no script: the reading is the user's own furigana.
+      script: null,
+    });
+  });
+
+  /**
+   * Every kana is seeded once per script, so か and カ share the prompt `ka`. The prompt has to say
+   * which, or it has two right answers — the same reason ぢ/づ are excluded from the deck.
+   */
+  it("tells a seeded kana prompt which script to answer in", async () => {
+    seed(db);
+    const body = await session("?kind=kana&size=100");
+
+    const withScript = body.session.cards.filter(
+      (card) => (card.prompt as { script?: string | null }).script != null,
+    );
+    expect(withScript).toHaveLength(body.session.cards.length);
+
+    const scripts = new Set(
+      body.session.cards.map((card) => (card.prompt as { script?: string }).script),
+    );
+    expect([...scripts].toSorted()).toEqual(["hiragana", "katakana"]);
+
+    // The prompt says the script but never the kana itself.
+    for (const card of body.session.cards) {
+      expect(JSON.stringify(card.prompt)).not.toContain(card.entry.sourceText);
+    }
   });
 
   it("still carries the full answer for the reveal", async () => {

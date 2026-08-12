@@ -45,10 +45,12 @@ describe("hideReadingsInFocus", () => {
 });
 
 describe("buildPrompt", () => {
-  it("prompts the romaji drill with the romaji only", () => {
+  it("prompts the romaji drill with the romaji, and no script for registered content", () => {
+    // A user's own furigana may mix scripts, so there is nothing to pin.
     expect(buildPrompt("romaji_to_kana", entry)).toEqual({
       mode: "romaji_to_kana",
       romaji: "kyouhaatsuidesu",
+      script: null,
     });
   });
 
@@ -76,22 +78,50 @@ describe("buildPrompt", () => {
     expect(buildPrompt("romaji_to_kana", { ...entry, romaji: "" })).toBeNull();
   });
 
-  it("prompts a seeded kana with its romaji", () => {
-    const kana: Entry = {
+  describe("seeded kana", () => {
+    const kana = (script: "hiragana" | "katakana", text: string): Entry => ({
       ...entry,
       kind: "kana",
-      script: "hiragana",
-      sourceText: "きゃ",
-      segments: [{ text: "きゃ" }],
-      reading: "きゃ",
+      script,
+      sourceText: text,
+      segments: [{ text }],
+      reading: text,
       romaji: "kya",
       focus: { start: 0, end: 1 },
-      focusText: "きゃ",
+      focusText: text,
       focusAnswer: null,
       translation: null,
       focusTranslation: null,
-    };
+    });
 
-    expect(buildPrompt("romaji_to_kana", kana)).toEqual({ mode: "romaji_to_kana", romaji: "kya" });
+    /**
+     * Every kana is seeded once per script, so きゃ and キャ both prompt `kya`. Without the script
+     * the prompt has two right answers and no way to say which was wanted.
+     */
+    it("says which script the answer is expected in", () => {
+      expect(buildPrompt("romaji_to_kana", kana("hiragana", "きゃ"))).toEqual({
+        mode: "romaji_to_kana",
+        romaji: "kya",
+        script: "hiragana",
+      });
+      expect(buildPrompt("romaji_to_kana", kana("katakana", "キャ"))).toEqual({
+        mode: "romaji_to_kana",
+        romaji: "kya",
+        script: "katakana",
+      });
+    });
+
+    it("distinguishes the two prompts that share a romaji", () => {
+      const hiragana = buildPrompt("romaji_to_kana", kana("hiragana", "きゃ"));
+      const katakana = buildPrompt("romaji_to_kana", kana("katakana", "キャ"));
+
+      expect(hiragana).not.toEqual(katakana);
+    });
+
+    it("still keeps the answer out of the prompt", () => {
+      expect(JSON.stringify(buildPrompt("romaji_to_kana", kana("katakana", "キャ")))).not.toContain(
+        "キャ",
+      );
+    });
   });
 });

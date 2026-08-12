@@ -33,16 +33,16 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const card = (cardId: string, mode: string) => ({
+const card = (cardId: string, mode: string, script: string | null = null) => ({
   cardId,
   mode,
   prompt:
     mode === "romaji_to_kana"
-      ? { mode, romaji: "atsui" }
+      ? { mode, romaji: "atsui", script }
       : mode === "focus_meaning"
         ? { mode, segments: [{ text: "暑" }, { text: "い" }], focus: { start: 0, end: 2 } }
         : { mode, translation: "It's hot" },
-  entry: entry(),
+  entry: entry(script === null ? {} : { kind: "kana", script }),
   tally: null,
 });
 
@@ -157,8 +157,40 @@ describe("prompts", () => {
   it("shows the romaji and no kana for the romaji drill", async () => {
     const { wrapper } = await startSession([card("c1", "romaji_to_kana")]);
 
-    expect(wrapper.get(".prompt").text()).toBe("atsui");
+    expect(wrapper.get(".romaji").text()).toBe("atsui");
     expect(wrapper.get(".prompt").text()).not.toContain("あつい");
+  });
+
+  /**
+   * か and カ both prompt `ka`, so a romaji prompt without its script has two right answers. Seeded
+   * kana say which; registered content does not, because its reading may mix scripts.
+   */
+  describe("which script to answer in", () => {
+    it("names the script for a seeded kana", async () => {
+      const { wrapper } = await startSession([card("c1", "romaji_to_kana", "katakana")]);
+
+      expect(wrapper.get('[data-testid="script-chip"]').text()).toBe("カタカナ");
+      expect(wrapper.get("header").text()).toContain("Write this in katakana");
+    });
+
+    it("distinguishes hiragana from katakana", async () => {
+      const { wrapper } = await startSession([card("c1", "romaji_to_kana", "hiragana")]);
+
+      expect(wrapper.get('[data-testid="script-chip"]').text()).toBe("ひらがな");
+    });
+
+    it("says nothing for registered content, whose reading may mix scripts", async () => {
+      const { wrapper } = await startSession([card("c1", "romaji_to_kana")]);
+
+      expect(wrapper.find('[data-testid="script-chip"]').exists()).toBe(false);
+      expect(wrapper.get("header").text()).toContain("Write this in kana");
+    });
+
+    it("still keeps the kana itself out of the prompt", async () => {
+      const { wrapper } = await startSession([card("c1", "romaji_to_kana", "katakana")]);
+
+      expect(wrapper.get(".prompt").text()).not.toContain("あつい");
+    });
   });
 
   it("shows the translation and no Japanese for the writing drill", async () => {

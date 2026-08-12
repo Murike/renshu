@@ -3,6 +3,7 @@ import {
   EXERCISE_MODES,
   FocusRangeSchema,
   GRADES,
+  SCRIPTS,
   SegmentSchema,
   type ExerciseMode,
   type Grade,
@@ -12,7 +13,12 @@ import { postJson, request } from "./client";
 
 /** Mirrors `ExercisePrompt` in shared — a prompt never carries its own answer. */
 const PromptSchema = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("romaji_to_kana"), romaji: z.string() }),
+  z.object({
+    mode: z.literal("romaji_to_kana"),
+    romaji: z.string(),
+    /** Which script to answer in; null for registered content, whose reading may mix scripts. */
+    script: z.enum(SCRIPTS).nullable(),
+  }),
   z.object({
     mode: z.literal("focus_meaning"),
     segments: z.array(SegmentSchema),

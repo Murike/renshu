@@ -7,7 +7,7 @@ For humans, this is the practical one.
 
 ```bash
 npm install          # Node >= 22; better-sqlite3 compiles a native module
-npm run db:reset     # migrate + seed (destructive, local data only)
+npm run db:reset     # migrate + seed the kana deck; refuses once you have content of your own
 npm run dev
 ```
 

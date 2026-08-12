@@ -51,7 +51,13 @@ describe("deckKana", () => {
     expect(deckKana().every((kana) => kana.group !== "extended")).toBe(true);
   });
 
-  it("gives every deck kana a unique romaji, so no prompt is ambiguous", () => {
+  /**
+   * Careful about what this proves. Each row here becomes **two** seeded entries, one per script, so
+   * unique romaji across rows means `(script, romaji)` identifies a card — not that a romaji alone
+   * does. The prompt therefore has to carry the script; the seed-level test lives in the server's
+   * `db.test.ts`, and an earlier version of this test overclaimed by naming that guarantee.
+   */
+  it("gives every deck kana a unique romaji, so (script, romaji) identifies a card", () => {
     const romaji = deckKana().map((kana) => kana.romaji);
 
     expect(new Set(romaji).size).toBe(romaji.length);

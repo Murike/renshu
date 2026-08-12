@@ -9,6 +9,7 @@ import { activeCardsOf, reconcileCards, retiredCardsOf } from "./cards";
 import { exportDatabase } from "./export";
 import { newId } from "./ids";
 import { applyMigrations } from "./migrate";
+import { holdsIrreplaceableContent, inspectForReset } from "./reset";
 import { recomputeTally, recordReview, storedTally } from "./reviews";
 import { cardStats, cards, entries, reviews } from "./schema";
 import { kanaRomajiDisagreements, seed, seedKanaDeck } from "./seed";
@@ -167,6 +168,38 @@ describe("seeding", () => {
 
   it("keeps the table's romaji in agreement with the converter", () => {
     expect(kanaRomajiDisagreements()).toEqual([]);
+  });
+
+  /**
+   * The invariant the prompt depends on. A romaji alone does *not* identify a seeded card, because
+   * every kana is seeded once per script — which is why the `romaji_to_kana` prompt carries the
+   * script. If someone ever makes romaji unique by dropping one script, the second assertion fails
+   * and forces the decision to be deliberate.
+   */
+  describe("prompt identity", () => {
+    it("identifies a card by (script, romaji)", () => {
+      seed(db);
+      const rows = db
+        .select({ script: entries.script, romaji: entries.romaji })
+        .from(entries)
+        .where(eq(entries.kind, "kana"))
+        .all();
+
+      const pairs = rows.map((row) => `${row.script}|${row.romaji}`);
+      expect(new Set(pairs).size).toBe(rows.length);
+    });
+
+    it("cannot identify a card by romaji alone — every one is shared by two scripts", () => {
+      seed(db);
+      const romaji = db
+        .select({ romaji: entries.romaji })
+        .from(entries)
+        .where(eq(entries.kind, "kana"))
+        .all()
+        .map((row) => row.romaji);
+
+      expect(new Set(romaji).size).toBe(romaji.length / 2);
+    });
   });
 });
 
@@ -341,6 +374,45 @@ describe("recording a review", () => {
       lastSeenAt: null,
       lastGrade: null,
     });
+  });
+});
+
+/**
+ * `db:reset` wipes the file the whole application exists to hold. These pin the guard that decides
+ * when it must refuse — the kana deck is reproducible from the table, a registered entry is not.
+ */
+describe("reset guard", () => {
+  beforeEach(() => ensureLocalUser(db));
+
+  it("sees nothing worth keeping in a freshly seeded database", () => {
+    seed(db);
+    const inspection = inspectForReset(db);
+
+    expect(inspection).toEqual({ registeredEntries: 0, reviews: 0 });
+    expect(holdsIrreplaceableContent(inspection)).toBe(false);
+  });
+
+  it("counts a registered entry as irreplaceable", () => {
+    seed(db);
+    customEntry();
+
+    expect(inspectForReset(db).registeredEntries).toBe(1);
+    expect(holdsIrreplaceableContent(inspectForReset(db))).toBe(true);
+  });
+
+  // Review history is irreplaceable even for a card whose entry came from the seed.
+  it("counts review history as irreplaceable on its own", () => {
+    seed(db);
+    const card = db.select().from(cards).all()[0];
+    recordReview(db, card?.id ?? "", "partial");
+
+    const inspection = inspectForReset(db);
+    expect(inspection).toMatchObject({ registeredEntries: 0, reviews: 1 });
+    expect(holdsIrreplaceableContent(inspection)).toBe(true);
+  });
+
+  it("sees nothing worth keeping in an empty database", () => {
+    expect(holdsIrreplaceableContent(inspectForReset(db))).toBe(false);
   });
 });
 

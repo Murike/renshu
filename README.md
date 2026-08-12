@@ -26,7 +26,7 @@ Node ≥ 22 (`better-sqlite3` builds a native module against it).
 
 ```bash
 npm install
-npm run db:reset     # migrate + seed the kana deck (destructive: local data only)
+npm run db:reset     # migrate + seed the kana deck (see "Your data" before re-running this later)
 npm run dev          # server + web
 ```
 
@@ -44,9 +44,15 @@ npm run dev          # server + web
 
 ## Your data
 
-Everything lives in a local SQLite file under `data/`, which is gitignored — it is your content,
-not the project's. `npm run db:export` gets it out in a form another database can read; the rules
-that keep that true are the [portability contract](./ARCHITECTURE.md#portability-contract).
+Everything lives in a local SQLite file under `data/`, which is gitignored — it is your content, not
+the project's. That also means there is no copy: **`npm run db:export` is your backup.** It writes
+everything out in a form another database can read; the rules that keep that true are the
+[portability contract](./ARCHITECTURE.md#portability-contract).
+
+`npm run db:reset` rebuilds the kana deck from scratch and **refuses** once you have registered
+anything of your own, because the deck can be regenerated and your sentences cannot. If you really
+mean it, `RENSHU_FORCE_RESET=1 npm run db:reset` exports a backup first and tells you where. Stop the
+dev server before either — a running server keeps serving the old file and hides what happened.
 
 ## Docs
 

@@ -3,7 +3,7 @@
 **The entry point for anyone picking this up.** What exists, what's next, what changed last.
 Updated at the end of every session — see [the tracking map](../.claude/docs/tracking.md).
 
-- **Last updated:** 2026-08-11
+- **Last updated:** 2026-08-12
 - **Current work:** none — [`specs/v1-foundation`](../specs/v1-foundation/spec.md) is **shipped and
   verified**. Pick the next thing from [What v1 does not do](#what-v1-does-not-do).
 
@@ -68,6 +68,49 @@ Two smaller things worth doing when there is real usage:
 Known and accepted: `npm audit` reports 4 moderate advisories from the esbuild bundled inside
 `drizzle-kit`, a local-only CLI whose dev server is never started. The only "fix" is a 13-minor
 downgrade. Revisit when `drizzle-kit` updates its own dependency.
+
+## Changed 2026-08-12 — script labelling, and a data-loss guard
+
+Two things, one of them a mistake worth recording rather than burying.
+
+### The romaji prompt now says which script it wants
+
+Asked how the `romaji_to_kana` mode distinguished hiragana from katakana, the answer was: **it
+didn't.** Every kana is seeded once per script, so か and カ both prompted `ka` with different
+expected answers — all 102 deck kana, 204 cards, byte-identical prompts. It leaned on self-grading to
+paper over an ambiguity that is exactly why ぢ/づ are excluded from the deck.
+
+`buildPrompt` now carries `script` on the `romaji_to_kana` variant, and the runner shows ひらがな /
+カタカナ with the ask adapting ("Write this in katakana"). Registered content keeps `script: null` —
+its reading is the user's own furigana and may legitimately mix scripts.
+
+The test that should have caught it was checking the wrong level: `deckKana()` returns the 102 **table
+rows**, whose romaji are unique by construction, while the seed fans each into **two** entries. Its
+name claimed "no prompt is ambiguous", which was false of the actual deck. It now says what it
+proves, and a seed-level test in `db.test.ts` asserts `(script, romaji)` is unique **and** that romaji
+alone is not — so anyone who "fixes" the duplication by dropping a script has to do it deliberately.
+
+### `db:reset` no longer destroys the user's content
+
+While verifying the above I ran `npm run db:reset` against the default database, as I had during
+earlier steps. It deleted an entry the user had registered themselves (大丈夫). `data/` is gitignored,
+so there was no copy, and it is gone.
+
+A stale dev server kept the deleted file open and went on serving it, so requests looked fine against
+a database that no longer existed — which is how the loss stayed invisible and how one verification
+run reported results from a phantom file.
+
+Fixed at the root rather than by resolving to be careful:
+
+- `db:reset` **refuses** when the database holds registered entries or review history, printing how
+  to keep the content, how to experiment on a throwaway file, and how to insist.
+- `RENSHU_FORCE_RESET=1` insists, and **exports a backup first**, saying where. An env var rather
+  than a flag because npm swallows `--force` passing through the workspace script.
+- `exportRoot()` is now the single place that decides where exports go, so a run pointed at
+  `EXPORT_DIR` cannot write into the repository — a bug the first version of the backup had.
+- `CLAUDE.md` gained a hard rule: never point `db:reset` at the default database, stop the dev server
+  first, and use `DATABASE_PATH` for anything being verified. The `database` skill carries the
+  detail, including the stale-process trap.
 
 ## Changed 2026-08-11 — step 7 (reconcile)
 

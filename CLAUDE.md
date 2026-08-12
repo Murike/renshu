@@ -50,6 +50,13 @@ behaviour. "Should work" is not a result.
 - **Never commit unless explicitly asked.** Make the changes; leave committing to the human.
 - **Always `git add` new files as soon as you create them.** Untracked files are invisible in most
   diff viewers, so unstaged new work looks like no work at all. Staging is not committing.
+- **Never run `db:reset` against the default database.** Point `DATABASE_PATH` at a throwaway file
+  for anything you are verifying or demonstrating. `data/renshu.db` holds sentences the user typed;
+  it is gitignored, so there is no copy, and losing it is final. The seeded kana deck can always be
+  rebuilt — their content cannot. The command now refuses when the database holds registered entries
+  or reviews, but that guard was added *after* an agent destroyed real content this way, so treat it
+  as a backstop rather than permission. Stop the dev server first: a live process keeps serving the
+  deleted file, which makes the loss invisible.
 - **Schema change → migration in the same change.** Edit `packages/server/src/db/schema.ts`, run
   `npm run db:generate`, **read the generated SQL before applying it**, and keep schema + migration
   together. Never hand-edit a migration that has already been applied.
@@ -122,7 +129,7 @@ Oxlint + Oxfmt (`.oxlintrc.json`, `.oxfmtrc.json`).
 | `npm run db:generate`       | Generate a migration from the Drizzle schema                             |
 | `npm run db:migrate`        | Apply pending migrations                                                 |
 | `npm run db:seed`           | Seed the local user + the full kana deck                                 |
-| `npm run db:reset`          | Drop, migrate, seed (destructive — local data only)                      |
+| `npm run db:reset`          | Drop, migrate, seed. Refuses if the database holds the user's content    |
 | `npm run db:export`         | Dump every table to JSONL + a portable schema (see portability contract) |
 
 ## Skills
