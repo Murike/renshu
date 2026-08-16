@@ -307,7 +307,7 @@ themselves against.
 
 ## Changed 2026-08-09 — step 1
 
-Project created at `/Users/rsmaurique/Masel/renshu`.
+Project created.
 
 - Three npm workspaces (`shared`, `server`, `web`) under strict TypeScript, each typechecking
   itself (no project references — they force `composite`, which forbids `noEmit`, for no benefit at

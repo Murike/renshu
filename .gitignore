@@ -11,6 +11,31 @@ backups/
 # Session scratch — see .claude/docs/tracking.md
 .claude/plans/
 
+# Machine-local agent settings. A global ignore may already cover this, but that protects one
+# machine; a fresh clone needs the repo to say so itself.
+.claude/settings.local.json
+.claude/worktrees/
+
+# Test coverage output
+coverage/
+
+# Any stray SQLite file outside data/ and backups/ — scratch databases, probes, experiments.
+# Nothing tracked uses these extensions, and in this project a loose .db is exactly the thing
+# not to commit.
+*.db
+*.db-wal
+*.db-shm
+
+# One-off scripts run from inside the repo. A script kept outside it cannot resolve drizzle-orm
+# or better-sqlite3, so throwaway probes have to live here briefly — they must not be committed.
+*.tmp.ts
+
+# Editor and transient tooling
+.vscode/
+.idea/
+npm-debug.log*
+*.timestamp-*.mjs
+
 .DS_Store
 .env
 .env.*
