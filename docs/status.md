@@ -3,15 +3,20 @@
 **The entry point for anyone picking this up.** What exists, what's next, what changed last.
 Updated at the end of every session — see [the tracking map](../.claude/docs/tracking.md).
 
-- **Last updated:** 2026-08-12
+- **Last updated:** 2026-08-30
 - **Current work:** none — [`specs/v1-foundation`](../specs/v1-foundation/spec.md) is **shipped and
   verified**. Pick the next thing from [What v1 does not do](#what-v1-does-not-do).
 
 ## Where it stands
 
-**v1 is done.** `npm run dev` boots the API on :3000 and the SPA on :5173, and all four screens work:
-register content with per-symbol furigana, practise it in three modes with self-grading, browse and
-edit what is stored, and read the telemetry.
+**v1 is done and in regular use.** `npm run dev` boots the API on :3000 and the SPA on :5173, and all
+four screens work: register content with per-symbol furigana, practise it in three modes with
+self-grading, browse and edit what is stored, and read the telemetry.
+
+The code lives at **`github.com/Murike/renshu`** (public), `main` tracking `origin/main`. Note what
+that does *not* cover: `data/`, `backups/` and `export/` are gitignored on purpose, so pushing backs
+up the project and never the user's own content. `npm run db:backup` is what protects that, and only
+once a snapshot is copied off the machine.
 
 Every acceptance criterion was walked against a running server, not only through the test suite — the
 evidence for each is in the spec's [Verification table](../specs/v1-foundation/spec.md#verification).
@@ -39,9 +44,9 @@ All seven build steps are complete:
 | `GET /api/stats`             | Rollups overall and per mode                                  |
 | `GET /api/kana`              | The reference chart (126 rows, 102 in the deck)               |
 
-Gates, all green: `npm run typecheck` (3 workspaces), `npm run test` (262), `npx oxlint .`,
-`npx oxfmt --check .`, `npm run build`. Verified from a fresh `git clone` too, so the README
-quickstart is the real path.
+Gates, all green as of the last update: `npm run typecheck` (3 workspaces), `npm run test`
+(**295** — 144 shared, 99 server, 52 web), `npx oxlint .`, `npx oxfmt --check .`, `npm run build`.
+Verified from a fresh `git clone` too, so the README quickstart is the real path.
 
 ## What v1 does not do
 
@@ -68,6 +73,29 @@ Two smaller things worth doing when there is real usage:
 Known and accepted: `npm audit` reports 4 moderate advisories from the esbuild bundled inside
 `drizzle-kit`, a local-only CLI whose dev server is never started. The only "fix" is a 13-minor
 downgrade. Revisit when `drizzle-kit` updates its own dependency.
+
+## Changed 2026-08-16 — gitignore audit, and the project went remote
+
+- **The repository has a remote**: `github.com/Murike/renshu`, public, `main` tracking `origin/main`.
+  The first push carried the whole history. Two things about it were checked rather than assumed:
+  every path in every commit was tested against the ignore rules (nothing ever committed would be
+  ignored today, so no `git rm --cached` repair was needed), and a real clone confirmed the rules
+  travel with the repo and that `data/`, `backups/` and `export/` arrive absent — the app creates
+  them on first use.
+- **Ignore gaps closed.** The one that mattered: `.claude/settings.local.json` was covered only by a
+  global ignore on one machine, so a fresh clone elsewhere could have committed it. Also added
+  `coverage/`, a `*.db`/`-wal`/`-shm` catch-all for scratch databases outside `data/` and `backups/`,
+  `*.tmp.ts` for the throwaway probes that have to live inside the repo to resolve `drizzle-orm`, and
+  the usual editor and tooling noise. Verified that no rule shadows a tracked file — in particular
+  `drizzle/meta/_journal.json` stays visible, since ignoring it would break the next `db:generate`.
+- Dropped the absolute home path from this file; deliberately left `.npmrc` and certificate patterns
+  alone, the first because a project one is legitimately committed and the second because it belongs
+  with the OAuth work.
+
+Two notes for whoever picks this up. The repo being **public** matters because this changelog and the
+commit messages narrate the data-loss incident below by name — that is deliberate, since the guards
+only make sense with their reason attached, but it is worth knowing it is world-readable. And there
+is **no LICENSE**, which on a public repo means all rights reserved by default.
 
 ## Changed 2026-08-12 — db:backup and db:restore
 
